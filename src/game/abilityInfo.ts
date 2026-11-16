@@ -8,6 +8,7 @@ export const ABILITY_INFO: Record<AbilityId, string> = {
   globo_pintura: "Eliges a un rival y en su próximo turno ve la pantalla hecha un lío.",
   reloj_roto: "Te protege: nadie puede devolverte el turno con la brújula.",
   malversion_fondos: "Cambias una casilla de otro jugador por una tuya. Si cierra una línea, ganas.",
+  traicion: "Cambias de bando y tus fichas cambian contigo. Solo en partidas por equipos.",
   postcognicion: "Copias la primera habilidad de la mano de otro jugador y la usas tú.",
   brujula_mal_imantada: "El turno vuelve atrás unos cuantos jugadores, sin tocar el tablero.",
   papa_caliente: "Tómala o pásasela a alguien. Si se la queda demasiado tiempo, le explota y pierde vida.",

@@ -10,7 +10,7 @@ const BASE_TITLE = typeof document !== "undefined" ? document.title : "";
  * Sonidos de la partida (ficha puesta, habilidad, tu turno, final) y aviso en el titulo de la pestana cuando te toca
  * estando fuera de la ventana. abilityKey cambia cada vez que alguien usa una habilidad.
  */
-export function useGameEffects(state: PublicRoomState, playerId: number, abilityKey: number | null): void {
+export function useGameEffects(state: PublicRoomState, playerId: number, abilityKey: number | null, eventKey: number | null = null): void {
   const { t } = useI18n();
   const game = state.game;
   const kind = game.status.kind;
@@ -41,6 +41,10 @@ export function useGameEffects(state: PublicRoomState, playerId: number, ability
   useEffect(() => {
     if (abilityKey !== null) playSound("ability");
   }, [abilityKey]);
+
+  useEffect(() => {
+    if (eventKey !== null) playSound("event");
+  }, [eventKey]);
 
   useEffect(() => {
     const restore = () => {

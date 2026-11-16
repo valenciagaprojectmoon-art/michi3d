@@ -20,6 +20,8 @@ import { useGameEffects } from "./hooks/useGameEffects";
 import { AbilityBurst } from "./components/AbilityBurst";
 import { WinBanner } from "./components/WinBanner";
 import { SoundToggle } from "./components/SoundToggle";
+import { EventFlash } from "./components/EventFlash";
+import type { EventsConfig } from "./game/protocol";
 
 interface CreateRoomOptions {
   timerConfig: TimerConfig;
@@ -27,6 +29,8 @@ interface CreateRoomOptions {
   abilitiesConfig: AbilitiesConfig;
   shuffleConfig: ShuffleConfig | null;
   boardConfig: BoardConfig;
+  teamsMode?: boolean;
+  eventsConfig?: EventsConfig;
 }
 
 type PendingAction =
@@ -186,7 +190,7 @@ function AppInRoom({
   multiplayer: ReturnType<typeof useMultiplayer>;
   onExit: () => void;
 }) {
-  const { playMove, resetGame, leaveRoom, endGame, setLocked, useAbility, sendChat, rematch, reportMessage, chatMessages, lastNotice, lastAbility, lastEffects } =
+  const { playMove, resetGame, leaveRoom, endGame, setLocked, useAbility, sendChat, rematch, reportMessage, chatMessages, lastNotice, lastAbility, lastBoardEvent, setTeam, lastEffects } =
     multiplayer;
   const { state, playerId, roomCode } = phase;
   const { t } = useI18n();
@@ -200,7 +204,9 @@ function AppInRoom({
   // una habilidad usada antes de entrar a esta sala no debe animarse ni sonar al montar
   const initialAbilityKey = useRef(lastAbility?.key ?? null);
   const freshAbility = lastAbility && lastAbility.key !== initialAbilityKey.current ? lastAbility : null;
-  useGameEffects(state, playerId, freshAbility ? freshAbility.key : null);
+  const initialEventKey = useRef(lastBoardEvent?.key ?? null);
+  const freshEvent = lastBoardEvent && lastBoardEvent.key !== initialEventKey.current ? lastBoardEvent : null;
+  useGameEffects(state, playerId, freshAbility ? freshAbility.key : null, freshEvent ? freshEvent.key : null);
 
   const winLine = state.game.status.kind === "win" ? state.game.status.line : null;
   const gameActive = state.game.status.kind === "playing";
@@ -289,6 +295,7 @@ function AppInRoom({
           gameActive={gameActive && isMyTurn}
           onCellClick={handleCellClick}
           cellSelectionMode={pickingCellFor ? { myPlayerId: playerId } : undefined}
+          boardEvent={freshEvent}
         />
       </div>
       <CubeControls spread={spread} onChange={setSpread} />
@@ -303,6 +310,7 @@ function AppInRoom({
         onEndGame={endGame}
         onToggleLocked={setLocked}
         onRematch={rematch}
+        onSetTeam={setTeam}
         rematchVotes={state.rematchVotes}
         rematchTotal={state.connectedPlayerIds.length}
       />
@@ -341,6 +349,7 @@ function AppInRoom({
       )}
       {lastNotice && <div style={noticeStyle}>{lastNotice}</div>}
       {freshAbility && <AbilityBurst key={freshAbility.key} ability={freshAbility.ability} who={freshAbility.playerName} />}
+      {freshEvent && freshEvent.kind === "lluvia" && <EventFlash key={freshEvent.key} />}
       <WinBanner status={state.game.status} players={state.game.players} />
       <SoundToggle />
       {lastEffects && lastEffects.length > 0 && (

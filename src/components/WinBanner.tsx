@@ -22,7 +22,13 @@ export function WinBanner({ status, players }: { status: PublicRoomState["game"]
   }, [ended]);
   if (!shown) return null;
 
-  const winner = status.kind === "win" || status.kind === "win_by_elimination" ? players.find((p) => p.id === status.playerId) : undefined;
+  const winners =
+    status.kind === "win" || status.kind === "win_by_elimination"
+      ? status.team !== undefined
+        ? players.filter((p) => p.team === status.team)
+        : players.filter((p) => p.id === status.playerId)
+      : [];
+  const winner = winners[0];
   const color = winner ? skin(winner.color) : "#cdb990";
   return (
     <div className="win-banner" aria-hidden="true" style={{ "--c": color } as CSSProperties}>
@@ -33,7 +39,7 @@ export function WinBanner({ status, players }: { status: PublicRoomState["game"]
           <div key={a} className="ab-spark" style={{ "--a": `${a}deg` } as CSSProperties} />
         ))}
       </div>
-      <div className="win-text">{winner ? tx("¡Ganó {name}! ", { name: <strong>{winner.name}</strong> }) : t("Empate: el tablero se llenó ")}</div>
+      <div className="win-text">{winner ? tx("¡Ganó {name}! ", { name: <strong>{winners.map((p) => p.name).join(", ")}</strong> }) : t("Empate: el tablero se llenó ")}</div>
     </div>
   );
 }

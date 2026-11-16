@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import type { BoardEventKind } from "../game/protocol";
 import { AdditiveBlending } from "three";
 import type { BufferAttribute, Points } from "three";
 import { OrbitControls } from "@react-three/drei";
@@ -74,13 +75,14 @@ interface GameSceneProps {
   gameActive: boolean;
   onCellClick: (index: number) => void;
   cellSelectionMode?: { myPlayerId: number };
+  boardEvent?: { key: number; kind: BoardEventKind; index?: number } | null; // evento del tablero que acaba de pasar
 }
 
 /**
  * Escena 3D pura: no sabe si el estado viene de una partida local o de red,
  * solo dibuja lo que recibe. Esto permite reusarla igual en ambos modos.
  */
-export function GameScene({ board, size, dimensions, spread, lastMoveIndex, players, winLine, gameActive, onCellClick, cellSelectionMode }: GameSceneProps) {
+export function GameScene({ board, size, dimensions, spread, lastMoveIndex, players, winLine, gameActive, onCellClick, cellSelectionMode, boardEvent }: GameSceneProps) {
   // La cámara se aleja en proporción al cubo (la distancia base está pensada para 3x3x3).
   const factor = spreadFactor(spread);
   const scale = Math.max(0.8, sceneExtent(size, dimensions) / 3);
@@ -103,6 +105,7 @@ export function GameScene({ board, size, dimensions, spread, lastMoveIndex, play
         gameActive={gameActive}
         onCellClick={onCellClick}
         cellSelectionMode={cellSelectionMode}
+        boardEvent={boardEvent}
       />
 
       <OrbitControls enablePan={false} minDistance={4 * scale} maxDistance={14 * scale * 2.2} />

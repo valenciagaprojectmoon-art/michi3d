@@ -16,6 +16,7 @@ const COLORS: Record<AbilityId, string> = {
   brujula_mal_imantada: "#6fb3a0",
   goyslop: "#9bb87a",
   malversion_fondos: "#e3b866",
+  traicion: "#c06a9a",
 };
 
 const SPARKS = Array.from({ length: 12 }, (_, i) => i * 30);

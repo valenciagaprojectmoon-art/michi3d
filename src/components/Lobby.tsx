@@ -13,6 +13,7 @@ import type { ChangeEvent } from "react";
 import type { TimerConfig, TimeoutAction, LifeConfig, BoardConfig } from "../game/logic";
 import { normalizeBoardConfig, maxBoardSize, fractalCellsPerLevel, fractalDimension, MIN_BOARD_SIZE, MIN_LINE_LENGTH, MIN_BOARD_SIZE_5D, MIN_LINE_LENGTH_5D } from "../game/logic";
 import type { AbilitiesConfig, AbilityId, ShuffleConfig } from "../game/abilities";
+import type { BoardEventKind, EventsConfig } from "../game/protocol";
 
 interface LobbyProps {
   onCreateRoom: (
@@ -23,6 +24,8 @@ interface LobbyProps {
       abilitiesConfig: AbilitiesConfig;
       shuffleConfig: ShuffleConfig | null;
       boardConfig: BoardConfig;
+      teamsMode?: boolean;
+      eventsConfig?: EventsConfig;
     }
   ) => void;
   onJoinRoom: (roomCode: string, playerName: string) => void;
@@ -37,6 +40,9 @@ type LobbyMode = "choose" | "configure" | "join";
  * Habilidades ya conectadas al servidor y disponibles para elegir en el lobby.
  * Con Acelerador de Partículas el catálogo completo está disponible.
  */
+const EVENT_ORDER: BoardEventKind[] = ["marea", "revuelta", "agujero", "lluvia"];
+// Nombres de los eventos: se escriben en el menu con la funcion t y el texto literal para que la prueba de traducciones los vea.
+
 const AVAILABLE_ABILITIES: AbilityId[] = [
   "chicharron",
   "goyslop",
@@ -61,6 +67,7 @@ const ABILITY_LABELS: Record<AbilityId, string> = {
   brujula_mal_imantada: "Brújula Mal Imantada",
   goyslop: "Goyslop",
   malversion_fondos: "Malversión de Fondos",
+  traicion: "Traición",
 };
 
 /** Código de sala del enlace de invitación (?sala=ABCD), o "" si no hay o no es válido. */
@@ -116,6 +123,10 @@ export function Lobby({ onCreateRoom, onJoinRoom, onPlayLocal, errorMessage, con
   // Sistema de Shuffle: mano rotativa de habilidades. Y (el pool) es implícito
   // - es simplemente cuántas habilidades el creador activó arriba.
   const [shuffleEnabled, setShuffleEnabled] = useState(false);
+  const [teamsMode, setTeamsMode] = useState(false); // partida por equipos: dos bandos, el mismo color es el mismo bando
+  const [eventsOn, setEventsOn] = useState<Set<BoardEventKind>>(new Set());
+  const [eventCada, setEventCada] = useState<Record<BoardEventKind, number>>({ marea: 8, revuelta: 10, agujero: 12, lluvia: 10 });
+  const [lluviaCura, setLluviaCura] = useState(1);
   const [handSize, setHandSize] = useState(2); // X
   const [noConsumeUsesPerTurn, setNoConsumeUsesPerTurn] = useState(1); // Z
 
@@ -160,7 +171,17 @@ export function Lobby({ onCreateRoom, onJoinRoom, onPlayLocal, errorMessage, con
         danoExplosion: papaDanoExplosion,
         turnosParaRepasar: papaTurnosParaRepasar,
       };
+    if (teamsMode && enabledAbilities.has("traicion")) config.traicion = {};
     return config;
+  };
+
+  const buildEventsConfig = (): EventsConfig => {
+    const c: EventsConfig = {};
+    if (eventsOn.has("marea")) c.marea = { cada: eventCada.marea };
+    if (eventsOn.has("revuelta")) c.revuelta = { cada: eventCada.revuelta };
+    if (eventsOn.has("agujero")) c.agujero = { cada: eventCada.agujero };
+    if (eventsOn.has("lluvia")) c.lluvia = { cada: eventCada.lluvia, cura: lluviaCura };
+    return c;
   };
 
   const buildShuffleConfig = (): ShuffleConfig | null => {
@@ -184,6 +205,8 @@ export function Lobby({ onCreateRoom, onJoinRoom, onPlayLocal, errorMessage, con
       abilitiesConfig: buildAbilitiesConfig(),
       shuffleConfig: buildShuffleConfig(),
       boardConfig: normalizeBoardConfig({ size: boardSize, lineLength, dimensions, fractalLevel }),
+      teamsMode,
+      eventsConfig: buildEventsConfig(),
     });
   };
 
@@ -405,6 +428,80 @@ export function Lobby({ onCreateRoom, onJoinRoom, onPlayLocal, errorMessage, con
               {fractalLevel === 0 && t("Mínimo {min}, máximo {max}. La línea no puede ser mayor que el cubo.", { min: MIN_BOARD_SIZE, max: maxBoardSize(dimensions) })}
             </div>
 
+            <div style={styles.sectionTitle}>{t("Equipos")}</div>
+            <label style={styles.abilityCheckboxRow}>
+              <input
+                type="checkbox"
+                checked={teamsMode}
+                onChange={() => {
+                  setTeamsMode((v) => !v);
+                  setEnabledAbilities((prev) => {
+                    const next = new Set(prev);
+                    next.delete("traicion"); // la Traición solo existe por equipos
+                    return next;
+                  });
+                }}
+              />
+              {t("Jugar por equipos (el mismo color es el mismo bando)")}
+            </label>
+
+            <div style={styles.sectionTitle}>{t("Eventos del tablero")}</div>
+            <div style={styles.abilityList}>
+              {EVENT_ORDER.map((kind) => (
+                <div key={kind}>
+                  <label style={styles.abilityCheckboxRow}>
+                    <input
+                      type="checkbox"
+                      checked={eventsOn.has(kind)}
+                      onChange={() =>
+                        setEventsOn((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(kind)) next.delete(kind);
+                          else next.add(kind);
+                          return next;
+                        })
+                      }
+                    />
+                    <span>{kind === "marea" ? t("Marea") : kind === "revuelta" ? t("Revuelta") : kind === "agujero" ? t("Agujero") : t("Lluvia")}</span>
+                  </label>
+                  {eventsOn.has(kind) && (
+                    <>
+                      <label style={styles.label}>
+                        {t("Cada cuántas jugadas")}
+                        <input
+                          style={styles.input}
+                          type="number"
+                          min={3}
+                          max={60}
+                          value={eventCada[kind]}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                            const parsed = parseInt(e.target.value, 10);
+                            setEventCada((prev) => ({ ...prev, [kind]: Number.isFinite(parsed) ? parsed : 8 }));
+                          }}
+                        />
+                      </label>
+                      {kind === "lluvia" && (
+                        <label style={styles.label}>
+                          {t("Vida que devuelve")}
+                          <input
+                            style={styles.input}
+                            type="number"
+                            min={1}
+                            max={3}
+                            value={lluviaCura}
+                            onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                              const parsed = parseInt(e.target.value, 10);
+                              setLluviaCura(Number.isFinite(parsed) ? parsed : 1);
+                            }}
+                          />
+                        </label>
+                      )}
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+
             <div style={styles.sectionTitle}>{t("Vida")}</div>
             <label style={styles.label}>
               {t("Vida inicial de cada jugador")}
@@ -515,6 +612,15 @@ export function Lobby({ onCreateRoom, onJoinRoom, onPlayLocal, errorMessage, con
                   </span>
                 </label>
               ))}
+              {teamsMode && (
+                <label style={styles.abilityCheckboxRow}>
+                  <input type="checkbox" checked={enabledAbilities.has("traicion")} onChange={() => toggleAbility("traicion")} />
+                  <span>
+                    {t(ABILITY_LABELS.traicion)}
+                    <span style={styles.abilityInfo}>{t(ABILITY_INFO.traicion)}</span>
+                  </span>
+                </label>
+              )}
             </div>
 
             {enabledAbilities.has("chicharron") && (

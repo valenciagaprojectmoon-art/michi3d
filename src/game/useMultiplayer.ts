@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { BoardEventKind, EventsConfig } from "./protocol";
 import { translate, useI18n } from "../i18n";
 import { saveSession, clearSession } from "./session";
 import { getServerUrl } from "./serverUrl";
@@ -24,6 +25,8 @@ interface CreateRoomOptions {
   abilitiesConfig: AbilitiesConfig;
   shuffleConfig: ShuffleConfig | null;
   boardConfig: BoardConfig;
+  teamsMode?: boolean;
+  eventsConfig?: EventsConfig;
 }
 
 /** Parámetros extra de habilidades que no encajan en los objetivos de jugador/casilla. */
@@ -40,6 +43,7 @@ interface UseMultiplayerResult {
   resetGame: () => void;
   leaveRoom: () => void;
   endGame: () => void;
+  setTeam: (playerId: number, team: number) => void; // solo el creador y antes de la primera jugada
   setLocked: (locked: boolean) => void;
   useAbility: (
     ability: AbilityId,
@@ -55,6 +59,7 @@ interface UseMultiplayerResult {
   chatMessages: ChatMessage[]; // historial completo de chat de la sala actual
   lastNotice: string | null; // avisos efímeros: "X se desconectó", etc.
   lastAbility: { key: number; ability: AbilityId; playerName: string } | null; // ultima habilidad usada en la sala, por quien sea
+  lastBoardEvent: { key: number; kind: BoardEventKind; index?: number } | null; // ultimo evento del tablero (marea, revuelta...)
   lastEffects: ActiveEffect[] | null; // efectos que te acaban de aplicar a TI (ej. pantalla desorientada)
 }
 
@@ -67,6 +72,7 @@ export function useMultiplayer(): UseMultiplayerResult {
   const [phase, setPhase] = useState<ConnectionPhase>({ kind: "lobby" });
   const [lastNotice, setLastNotice] = useState<string | null>(null);
   const [lastAbility, setLastAbility] = useState<{ key: number; ability: AbilityId; playerName: string } | null>(null);
+  const [lastBoardEvent, setLastBoardEvent] = useState<{ key: number; kind: BoardEventKind; index?: number } | null>(null);
   const [lastEffects, setLastEffects] = useState<ActiveEffect[] | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
@@ -108,6 +114,9 @@ export function useMultiplayer(): UseMultiplayerResult {
           setPhase((prev) =>
             prev.kind === "in_room" ? { ...prev, state: msg.state } : prev
           );
+          break;
+        case "board_event":
+          setLastBoardEvent((prev) => ({ key: (prev?.key ?? 0) + 1, kind: msg.kind, index: msg.index }));
           break;
         case "ability_used":
           setLastAbility((prev) => ({ key: (prev?.key ?? 0) + 1, ability: msg.ability, playerName: msg.playerName }));
@@ -179,6 +188,8 @@ export function useMultiplayer(): UseMultiplayerResult {
         abilitiesConfig: options.abilitiesConfig,
         shuffleConfig: options.shuffleConfig,
         boardConfig: options.boardConfig,
+        teamsMode: options.teamsMode === true,
+        eventsConfig: options.eventsConfig,
         sessionToken: loadToken() ?? undefined,
         // El Lobby solo permite llamar aquí si el jugador marcó la casilla de aceptación.
         acceptedTerms: TERMS_VERSION,
@@ -216,6 +227,7 @@ export function useMultiplayer(): UseMultiplayerResult {
   const playMove = useCallback((index: number) => send({ type: "play_move", index }), [send]);
   const resetGame = useCallback(() => send({ type: "reset_game" }), [send]);
   const endGame = useCallback(() => send({ type: "end_game" }), [send]);
+  const setTeam = useCallback((playerId: number, team: number) => send({ type: "set_team", playerId, team }), [send]);
   const setLocked = useCallback((locked: boolean) => send({ type: "set_locked", locked }), [send]);
   const useAbility = useCallback(
     (
@@ -278,6 +290,7 @@ export function useMultiplayer(): UseMultiplayerResult {
     resetGame,
     leaveRoom,
     endGame,
+    setTeam,
     setLocked,
     useAbility,
     sendChat,
@@ -286,6 +299,7 @@ export function useMultiplayer(): UseMultiplayerResult {
     chatMessages,
     lastNotice,
     lastAbility,
+    lastBoardEvent,
     lastEffects,
   };
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FRAME } from "../ui/frame";
 import { skin } from "../game/skin";
 import { useI18n } from "../i18n";
+import { HOLE, isTeamGame } from "../game/logic";
 import type { GameState, Player } from "../game/logic";
 
 interface HUDProps {
@@ -17,6 +18,7 @@ interface HUDProps {
   onRematch?: () => void; // presente solo en modo online
   rematchVotes?: number[]; // ids de quienes ya pidieron revancha
   rematchTotal?: number; // cuántos jugadores conectados tienen que pedirla
+  onSetTeam?: (playerId: number, team: number) => void; // por equipos: el creador cambia a alguien de bando antes de la primera jugada
 }
 
 /**
@@ -44,9 +46,20 @@ export function HUD({
   onRematch,
   rematchVotes = [],
   rematchTotal = 0,
+  onSetTeam,
 }: HUDProps) {
   const { t, tx } = useI18n();
   const [copied, setCopied] = useState(false);
+
+  // quienes ganan: en una partida por equipos, todo el bando
+  const winStatus = game.status;
+  const winners =
+    winStatus.kind === "win" || winStatus.kind === "win_by_elimination"
+      ? winStatus.team !== undefined
+        ? game.players.filter((p) => p.team === winStatus.team)
+        : game.players.filter((p) => p.id === winStatus.playerId)
+      : [];
+  const winnerNames = winners.map((p) => p.name).join(", ");
 
   const copyInvite = () => {
     if (!roomCode) return;
@@ -156,10 +169,10 @@ export function HUD({
             <span
               style={{
                 ...styles.swatch,
-                backgroundColor: skin(players.find((p) => p.id === status.playerId)?.color ?? ""),
+                backgroundColor: skin(winners[0]?.color ?? ""),
               }}
             />
-            {tx("¡Ganó {name}! ", { name: <strong>{players.find((p) => p.id === status.playerId)?.name}</strong> })}
+            {tx("¡Ganó {name}! ", { name: <strong>{winnerNames}</strong> })}
           </div>
         )}
 
@@ -168,10 +181,10 @@ export function HUD({
             <span
               style={{
                 ...styles.swatch,
-                backgroundColor: skin(players.find((p) => p.id === status.playerId)?.color ?? ""),
+                backgroundColor: skin(winners[0]?.color ?? ""),
               }}
             />
-            {tx("¡Ganó {name}, los demás quedaron eliminados ", { name: <strong>{players.find((p) => p.id === status.playerId)?.name}</strong> })}
+            {tx("¡Ganó {name}, los demás quedaron eliminados ", { name: <strong>{winnerNames}</strong> })}
           </div>
         )}
 
@@ -181,7 +194,16 @@ export function HUD({
           <div style={styles.turnIndicator}>{t("El creador de la sala terminó la partida ⏹")}</div>
         )}
 
-        <LifeBars players={players} currentLife={currentLife} maxLife={maxLife} />
+        <LifeBars
+          players={players}
+          currentLife={currentLife}
+          maxLife={maxLife}
+          onSwapTeam={
+            isHost && onSetTeam && isTeamGame(players) && status.kind === "playing" && game.board.every((m) => m === null || m === HOLE)
+              ? (p) => onSetTeam(p.id, p.team === 0 ? 1 : 0)
+              : undefined
+          }
+        />
       </div>
 
       <div style={styles.hint}>{t("Arrastra para rotar la cámara, clic en una casilla para jugar")}</div>
@@ -199,11 +221,14 @@ function LifeBars({
   players,
   currentLife,
   maxLife,
+  onSwapTeam,
 }: {
   players: Player[];
   currentLife: Record<number, number>;
   maxLife: Record<number, number>;
+  onSwapTeam?: (p: Player) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div style={styles.livesRow}>
       {players.map((p) => {
@@ -212,7 +237,16 @@ function LifeBars({
         const pct = max > 0 ? Math.max(0, Math.min(100, (current / max) * 100)) : 0;
         return (
           <div key={p.id} style={{ ...styles.livesEntry, opacity: p.eliminated ? 0.4 : 1 }}>
-            <span style={{ ...styles.swatch, backgroundColor: skin(p.color) }} />
+            {onSwapTeam ? (
+              <button
+                type="button"
+                title={t("Cambiar de bando")}
+                onClick={() => onSwapTeam(p)}
+                style={{ ...styles.swatch, backgroundColor: skin(p.color), border: "1px solid var(--line2)", padding: 0, cursor: "pointer", clipPath: "none", boxShadow: "none" }}
+              />
+            ) : (
+              <span style={{ ...styles.swatch, backgroundColor: skin(p.color) }} />
+            )}
             <span style={styles.lifeName}>{p.name}</span>
             <div style={styles.lifeBarTrack}>
               <div style={{ ...styles.lifeBarFill, width: `${pct}%`, backgroundColor: skin(p.color) }} />

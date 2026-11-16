@@ -2,9 +2,12 @@ import { indexToCoord, HOLE } from "../game/logic";
 import { SPACING, cellPosition, slicePositions, spreadFactor } from "../game/cubeLayout";
 import { hoverStore } from "../game/hoverStore";
 import type { Board, Player, WinLine } from "../game/logic";
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 import { BoxGeometry, EdgesGeometry } from "three";
 import { Billboard, Line, Text } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import type { LineBasicMaterial, LineSegments } from "three";
+import type { BoardEventKind } from "../game/protocol";
 import { Cell } from "./Cell";
 
 const ECHO_EDGES = new EdgesGeometry(new BoxGeometry(0.97, 0.97, 0.97));
@@ -73,6 +76,36 @@ function Echoes({ board, size, dimensions, factor }: { board: Board; size: numbe
   return <group>{echoes}</group>;
 }
 
+const EVENT_COLORS: Record<BoardEventKind, string> = {
+  marea: "#5fb3c0",
+  revuelta: "#c06a9a",
+  agujero: "#9a8a6a",
+  lluvia: "#5fb3c0",
+};
+
+/** Onda de marco que se expande y se apaga en la casilla donde pasa un evento. */
+function EventPulse({ event, size, dimensions, factor }: { event: { kind: BoardEventKind; index?: number }; size: number; dimensions: number; factor: number }) {
+  const ref = useRef<LineSegments>(null);
+  const mat = useRef<LineBasicMaterial>(null);
+  const t0 = useRef<number | null>(null);
+  useFrame((state) => {
+    if (!ref.current || !mat.current) return;
+    if (t0.current === null) t0.current = state.clock.elapsedTime;
+    const k = Math.min(1, (state.clock.elapsedTime - t0.current) / 1.4);
+    ref.current.scale.setScalar(1 + k * 1.6);
+    mat.current.opacity = 0.95 * (1 - k);
+    ref.current.visible = k < 1;
+  });
+  if (event.index === undefined) return null;
+  const pos = cellPosition(indexToCoord(event.index, size), size, dimensions, factor);
+  return (
+    <lineSegments ref={ref} position={pos} raycast={() => null}>
+      <primitive object={ECHO_EDGES} attach="geometry" />
+      <lineBasicMaterial ref={mat} color={EVENT_COLORS[event.kind]} transparent opacity={0.95} />
+    </lineSegments>
+  );
+}
+
 interface Board3DProps {
   board: Board;
   size: number; // casillas por lado
@@ -90,9 +123,10 @@ interface Board3DProps {
    * clickeables las casillas que ya son del propio jugador.
    */
   cellSelectionMode?: { myPlayerId: number };
+  boardEvent?: { key: number; kind: BoardEventKind; index?: number } | null;
 }
 
-export function Board3D({ board, size, dimensions, spread, players, winLine, lastMoveIndex, gameActive, onCellClick, cellSelectionMode }: Board3DProps) {
+export function Board3D({ board, size, dimensions, spread, players, winLine, lastMoveIndex, gameActive, onCellClick, cellSelectionMode, boardEvent }: Board3DProps) {
   const cells = [];
   const factor = spreadFactor(spread);
   const cellCount = size ** dimensions;
@@ -147,6 +181,7 @@ export function Board3D({ board, size, dimensions, spread, players, winLine, las
         );
       })}
       {hasW && <Echoes board={board} size={size} dimensions={dimensions} factor={factor} />}
+      {boardEvent && <EventPulse key={boardEvent.key} event={boardEvent} size={size} dimensions={dimensions} factor={factor} />}
       {/* La linea ganadora se une con un trazo brillante, incluso cuando salta de un cubo a otro */}
       {winPoints && winPoints.length > 1 && <Line points={winPoints} color="#f0a31c" lineWidth={3} raycast={() => null} />}
     </group>

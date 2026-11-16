@@ -18,7 +18,7 @@ export function setSoundOn(on: boolean): void {
   }
 }
 
-export type SoundKind = "place" | "ability" | "turn" | "end";
+export type SoundKind = "place" | "ability" | "turn" | "end" | "event";
 
 function tone(c: AudioContext, freq: number, at: number, dur: number, type: OscillatorType, vol: number, endFreq?: number) {
   const o = c.createOscillator();
@@ -48,6 +48,8 @@ export function playSound(kind: SoundKind): void {
     } else if (kind === "ability") {
       tone(ctx, 280, t, 0.28, "sawtooth", 0.05, 900);
       tone(ctx, 1200, t + 0.16, 0.14, "sine", 0.05, 1800);
+    } else if (kind === "event") {
+      tone(ctx, 330, t, 0.34, "triangle", 0.07, 110);
     } else if (kind === "turn") {
       tone(ctx, 523, t, 0.14, "sine", 0.08);
       tone(ctx, 659, t + 0.13, 0.18, "sine", 0.08);

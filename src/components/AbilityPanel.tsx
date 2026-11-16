@@ -50,6 +50,7 @@ export const ABILITY_LABELS: Record<AbilityId, string> = {
   brujula_mal_imantada: "Brújula Mal Imantada",
   goyslop: "Goyslop",
   malversion_fondos: "Malversión de Fondos",
+  traicion: "Traición",
 };
 
 export function AbilityPanel({
