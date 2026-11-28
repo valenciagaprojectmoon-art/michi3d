@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { BoardEventKind, EventsConfig } from "./protocol";
+import type { BoardEventKind, EventsConfig, ReactionId } from "./protocol";
+
+/** Un globo de reaccion que llego de la sala. at es la hora de llegada: los globos viejos no se dibujan al montar. */
+export interface ReactionEvent {
+  key: number;
+  playerId: number;
+  reaction: ReactionId;
+  index?: number;
+  at: number;
+}
+let reactionSeq = 0;
 import { translate, useI18n } from "../i18n";
 import { saveSession, clearSession } from "./session";
 import { getServerUrl } from "./serverUrl";
@@ -44,6 +54,7 @@ interface UseMultiplayerResult {
   leaveRoom: () => void;
   endGame: () => void;
   setTeam: (playerId: number, team: number) => void; // solo el creador y antes de la primera jugada
+  sendReaction: (reaction: ReactionId, teamOnly: boolean) => void; // un globo sobre tu ultima ficha
   setLocked: (locked: boolean) => void;
   useAbility: (
     ability: AbilityId,
@@ -60,6 +71,7 @@ interface UseMultiplayerResult {
   lastNotice: string | null; // avisos efímeros: "X se desconectó", etc.
   lastAbility: { key: number; ability: AbilityId; playerName: string } | null; // ultima habilidad usada en la sala, por quien sea
   lastBoardEvent: { key: number; kind: BoardEventKind; index?: number } | null; // ultimo evento del tablero (marea, revuelta...)
+  reactions: ReactionEvent[]; // ultimos globos de reaccion de la sala
   lastEffects: ActiveEffect[] | null; // efectos que te acaban de aplicar a TI (ej. pantalla desorientada)
 }
 
@@ -73,6 +85,7 @@ export function useMultiplayer(): UseMultiplayerResult {
   const [lastNotice, setLastNotice] = useState<string | null>(null);
   const [lastAbility, setLastAbility] = useState<{ key: number; ability: AbilityId; playerName: string } | null>(null);
   const [lastBoardEvent, setLastBoardEvent] = useState<{ key: number; kind: BoardEventKind; index?: number } | null>(null);
+  const [reactions, setReactions] = useState<ReactionEvent[]>([]);
   const [lastEffects, setLastEffects] = useState<ActiveEffect[] | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
@@ -114,6 +127,9 @@ export function useMultiplayer(): UseMultiplayerResult {
           setPhase((prev) =>
             prev.kind === "in_room" ? { ...prev, state: msg.state } : prev
           );
+          break;
+        case "reaction":
+          setReactions((prev) => [...prev.slice(-11), { key: ++reactionSeq, playerId: msg.playerId, reaction: msg.reaction, index: msg.index, at: Date.now() }]);
           break;
         case "board_event":
           setLastBoardEvent((prev) => ({ key: (prev?.key ?? 0) + 1, kind: msg.kind, index: msg.index }));
@@ -228,6 +244,7 @@ export function useMultiplayer(): UseMultiplayerResult {
   const resetGame = useCallback(() => send({ type: "reset_game" }), [send]);
   const endGame = useCallback(() => send({ type: "end_game" }), [send]);
   const setTeam = useCallback((playerId: number, team: number) => send({ type: "set_team", playerId, team }), [send]);
+  const sendReaction = useCallback((reaction: ReactionId, teamOnly: boolean) => send({ type: "react", reaction, teamOnly }), [send]);
   const setLocked = useCallback((locked: boolean) => send({ type: "set_locked", locked }), [send]);
   const useAbility = useCallback(
     (
@@ -291,6 +308,7 @@ export function useMultiplayer(): UseMultiplayerResult {
     leaveRoom,
     endGame,
     setTeam,
+    sendReaction,
     setLocked,
     useAbility,
     sendChat,
@@ -300,6 +318,7 @@ export function useMultiplayer(): UseMultiplayerResult {
     lastNotice,
     lastAbility,
     lastBoardEvent,
+    reactions,
     lastEffects,
   };
 }

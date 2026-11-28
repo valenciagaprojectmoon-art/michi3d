@@ -2,12 +2,14 @@ import { indexToCoord, HOLE } from "../game/logic";
 import { SPACING, cellPosition, slicePositions, spreadFactor } from "../game/cubeLayout";
 import { hoverStore } from "../game/hoverStore";
 import type { Board, Player, WinLine } from "../game/logic";
-import { useMemo, useRef, useSyncExternalStore } from "react";
+import { Suspense, useMemo, useRef, useSyncExternalStore } from "react";
 import { BoxGeometry, EdgesGeometry } from "three";
 import { Billboard, Line, Text } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type { LineBasicMaterial, LineSegments } from "three";
 import type { BoardEventKind } from "../game/protocol";
+import type { ReactionEvent } from "../game/useMultiplayer";
+import { Balloons } from "./Balloons";
 import { Cell } from "./Cell";
 
 const ECHO_EDGES = new EdgesGeometry(new BoxGeometry(0.97, 0.97, 0.97));
@@ -124,9 +126,10 @@ interface Board3DProps {
    */
   cellSelectionMode?: { myPlayerId: number };
   boardEvent?: { key: number; kind: BoardEventKind; index?: number } | null;
+  reactions?: ReactionEvent[];
 }
 
-export function Board3D({ board, size, dimensions, spread, players, winLine, lastMoveIndex, gameActive, onCellClick, cellSelectionMode, boardEvent }: Board3DProps) {
+export function Board3D({ board, size, dimensions, spread, players, winLine, lastMoveIndex, gameActive, onCellClick, cellSelectionMode, boardEvent, reactions }: Board3DProps) {
   const cells = [];
   const factor = spreadFactor(spread);
   const cellCount = size ** dimensions;
@@ -171,17 +174,20 @@ export function Board3D({ board, size, dimensions, spread, players, winLine, las
           <group key={k}>
             <Frame center={center as [number, number, number]} side={side} color={color} />
             {hasW && (
+              <Suspense fallback={null}>
               <Billboard position={[center[0], center[1] + side / 2 + 0.55, center[2]]}>
                 <Text fontSize={0.42} color={color} anchorX="center" anchorY="middle">
                   {is5D ? `w ${w + 1} v ${v + 1}` : `w ${w + 1}`}
                 </Text>
               </Billboard>
+              </Suspense>
             )}
           </group>
         );
       })}
       {hasW && <Echoes board={board} size={size} dimensions={dimensions} factor={factor} />}
       {boardEvent && <EventPulse key={boardEvent.key} event={boardEvent} size={size} dimensions={dimensions} factor={factor} />}
+      {reactions && reactions.length > 0 && <Balloons reactions={reactions} players={players} size={size} dimensions={dimensions} factor={factor} />}
       {/* La linea ganadora se une con un trazo brillante, incluso cuando salta de un cubo a otro */}
       {winPoints && winPoints.length > 1 && <Line points={winPoints} color="#f0a31c" lineWidth={3} raycast={() => null} />}
     </group>

@@ -214,6 +214,8 @@ export const EN: Record<string, string> = {
   "Te sacamos de la sala por pasar demasiado tiempo fuera de la ventana. Puedes volver a entrar con el código.": "You were removed from the room for spending too long outside the window. You can come back in with the code.",
   "Sonido activado": "Sound on",
   "Sonido apagado": "Sound off",
+  "Todos": "Everyone",
+  "Mi bando": "My side",
   "Equipos": "Teams",
   "Jugar por equipos (el mismo color es el mismo bando)": "Play in teams (the same colour is the same side)",
   "Eventos del tablero": "Board events",

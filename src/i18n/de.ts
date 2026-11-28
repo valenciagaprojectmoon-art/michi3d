@@ -158,6 +158,8 @@ export const DE: Record<string, string> = {
   "Te sacamos de la sala por pasar demasiado tiempo fuera de la ventana. Puedes volver a entrar con el código.": "Du wurdest aus dem Raum geworfen, weil du zu lange nicht im Fenster warst. Mit dem Code kannst du wieder beitreten.",
   "Sonido activado": "Ton an",
   "Sonido apagado": "Ton aus",
+  "Todos": "Alle",
+  "Mi bando": "Mein Team",
   "Equipos": "Teams",
   "Jugar por equipos (el mismo color es el mismo bando)": "Im Team spielen (gleiche Farbe, gleiche Seite)",
   "Eventos del tablero": "Brettereignisse",

@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { Suspense, useRef, useState, useEffect } from "react";
 import type { RefObject } from "react";
 import { skin } from "../game/skin";
 import { BoxGeometry, EdgesGeometry } from "three";
@@ -153,9 +153,12 @@ export function Cell({ position, mark, players, isWinningCell, isLastMove, showE
           </lineSegments>
         )}
         {player && (
-          <Text position={[0, 0, CELL_SIZE / 2 + 0.02]} fontSize={0.35} color={DARK_INK} anchorX="center" anchorY="middle">
-            {player.name.charAt(0).toUpperCase()}
-          </Text>
+          // La letra usa una fuente que se descarga: si tarda o falla, solo se retrasa la letra y el tablero sigue a la vista.
+          <Suspense fallback={null}>
+            <Text position={[0, 0, CELL_SIZE / 2 + 0.02]} fontSize={0.35} color={DARK_INK} anchorX="center" anchorY="middle">
+              {player.name.charAt(0).toUpperCase()}
+            </Text>
+          </Suspense>
         )}
       </group>
       {(player || isLastMove || isWinningCell) && (

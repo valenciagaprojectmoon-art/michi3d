@@ -20,6 +20,8 @@ import { useGameEffects } from "./hooks/useGameEffects";
 import { AbilityBurst } from "./components/AbilityBurst";
 import { WinBanner } from "./components/WinBanner";
 import { SoundToggle } from "./components/SoundToggle";
+import { ReactionBar } from "./components/ReactionBar";
+import { isTeamGame } from "./game/logic";
 import { EventFlash } from "./components/EventFlash";
 import type { EventsConfig } from "./game/protocol";
 
@@ -190,7 +192,7 @@ function AppInRoom({
   multiplayer: ReturnType<typeof useMultiplayer>;
   onExit: () => void;
 }) {
-  const { playMove, resetGame, leaveRoom, endGame, setLocked, useAbility, sendChat, rematch, reportMessage, chatMessages, lastNotice, lastAbility, lastBoardEvent, setTeam, lastEffects } =
+  const { playMove, resetGame, leaveRoom, endGame, setLocked, useAbility, sendChat, rematch, reportMessage, chatMessages, lastNotice, lastAbility, lastBoardEvent, setTeam, reactions, sendReaction, lastEffects } =
     multiplayer;
   const { state, playerId, roomCode } = phase;
   const { t } = useI18n();
@@ -206,7 +208,10 @@ function AppInRoom({
   const freshAbility = lastAbility && lastAbility.key !== initialAbilityKey.current ? lastAbility : null;
   const initialEventKey = useRef(lastBoardEvent?.key ?? null);
   const freshEvent = lastBoardEvent && lastBoardEvent.key !== initialEventKey.current ? lastBoardEvent : null;
-  useGameEffects(state, playerId, freshAbility ? freshAbility.key : null, freshEvent ? freshEvent.key : null);
+  const lastReaction = reactions[reactions.length - 1];
+  const initialReactionKey = useRef(lastReaction?.key ?? null);
+  const freshReactionKey = lastReaction && lastReaction.key !== initialReactionKey.current ? lastReaction.key : null;
+  useGameEffects(state, playerId, freshAbility ? freshAbility.key : null, freshEvent ? freshEvent.key : null, freshReactionKey);
 
   const winLine = state.game.status.kind === "win" ? state.game.status.line : null;
   const gameActive = state.game.status.kind === "playing";
@@ -296,6 +301,7 @@ function AppInRoom({
           onCellClick={handleCellClick}
           cellSelectionMode={pickingCellFor ? { myPlayerId: playerId } : undefined}
           boardEvent={freshEvent}
+          reactions={reactions}
         />
       </div>
       <CubeControls spread={spread} onChange={setSpread} />
@@ -352,6 +358,7 @@ function AppInRoom({
       {freshEvent && freshEvent.kind === "lluvia" && <EventFlash key={freshEvent.key} />}
       <WinBanner status={state.game.status} players={state.game.players} />
       <SoundToggle />
+      <ReactionBar isTeamGame={isTeamGame(state.game.players)} onReact={sendReaction} />
       {lastEffects && lastEffects.length > 0 && (
         <div style={effectNoticeStyle}>
           {lastEffects.map((e, i) => (

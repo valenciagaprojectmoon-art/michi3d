@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import type { BoardEventKind } from "../game/protocol";
-import { AdditiveBlending } from "three";
+import type { ReactionEvent } from "../game/useMultiplayer";
+import { AdditiveBlending, CanvasTexture } from "three";
 import type { BufferAttribute, Points } from "three";
 import { OrbitControls } from "@react-three/drei";
 import type { Board, Player, WinLine } from "../game/logic";
@@ -26,6 +27,19 @@ function Embers({ extent }: { extent: number }) {
   const count = 70;
   const ref = useRef<Points>(null);
   const reduced = typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  // Punto redondo y suave (sin esto cada brasa se dibuja como un cuadrado).
+  const dot = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 32;
+    const g = c.getContext("2d")!;
+    const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.45, "rgba(255,255,255,0.55)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 32, 32);
+    return new CanvasTexture(c);
+  }, []);
   const data = useMemo(() => {
     const pos = new Float32Array(count * 3);
     const speed = new Float32Array(count);
@@ -59,7 +73,7 @@ function Embers({ extent }: { extent: number }) {
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[data.pos, 3]} />
       </bufferGeometry>
-      <pointsMaterial color="#f0a31c" size={0.11} sizeAttenuation transparent opacity={0.85} depthWrite={false} blending={AdditiveBlending} />
+      <pointsMaterial color="#f0a31c" map={dot} size={0.16} sizeAttenuation transparent opacity={0.85} alphaTest={0.01} depthWrite={false} blending={AdditiveBlending} />
     </points>
   );
 }
@@ -76,13 +90,14 @@ interface GameSceneProps {
   onCellClick: (index: number) => void;
   cellSelectionMode?: { myPlayerId: number };
   boardEvent?: { key: number; kind: BoardEventKind; index?: number } | null; // evento del tablero que acaba de pasar
+  reactions?: ReactionEvent[]; // globos de reaccion de la sala
 }
 
 /**
  * Escena 3D pura: no sabe si el estado viene de una partida local o de red,
  * solo dibuja lo que recibe. Esto permite reusarla igual en ambos modos.
  */
-export function GameScene({ board, size, dimensions, spread, lastMoveIndex, players, winLine, gameActive, onCellClick, cellSelectionMode, boardEvent }: GameSceneProps) {
+export function GameScene({ board, size, dimensions, spread, lastMoveIndex, players, winLine, gameActive, onCellClick, cellSelectionMode, boardEvent, reactions }: GameSceneProps) {
   // La cámara se aleja en proporción al cubo (la distancia base está pensada para 3x3x3).
   const factor = spreadFactor(spread);
   const scale = Math.max(0.8, sceneExtent(size, dimensions) / 3);
@@ -106,6 +121,7 @@ export function GameScene({ board, size, dimensions, spread, lastMoveIndex, play
         onCellClick={onCellClick}
         cellSelectionMode={cellSelectionMode}
         boardEvent={boardEvent}
+        reactions={reactions}
       />
 
       <OrbitControls enablePan={false} minDistance={4 * scale} maxDistance={14 * scale * 2.2} />
