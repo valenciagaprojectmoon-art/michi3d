@@ -391,6 +391,8 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 4,
     paddingTop: 4,
     borderTop: "1px solid var(--line)",
+    maxHeight: "32vh",
+    overflowY: "auto",
   },
   livesEntry: {
     color: "var(--text2)",
